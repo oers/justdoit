@@ -9,8 +9,10 @@
 // ---- Konfiguration ---------------------------------------------------------
 // Datenverzeichnis – am besten AUSSERHALB des Webroots, z. B. '/var/lib/staubsauger'
 const DATA_DIR = __DIR__ . '/data';
-// Kontakt für die Push-Dienste (Apple verlangt mailto: oder https:)
-const VAPID_SUBJECT = 'mailto:admin@example.com';
+// Kontakt-Angabe für die Push-Dienste (Google/Mozilla/Apple), steht nur im signierten
+// Push-Token. Standard: die eigene Website-URL – eine Mail-Adresse ist nicht nötig.
+// Optional überschreiben, z. B. 'mailto:du@example.com' oder 'https://deine-domain.de'.
+const VAPID_SUBJECT = '';
 const MAX_TEXT = 200;
 const MAX_FROM = 40;
 const MAX_HISTORY = 50;
@@ -76,7 +78,7 @@ function vapidJwt(string $endpoint): string {
     $p = b64u(json_encode([
         'aud' => $u['scheme'] . '://' . $u['host'],
         'exp' => time() + 12 * 3600,
-        'sub' => VAPID_SUBJECT,
+        'sub' => VAPID_SUBJECT !== '' ? VAPID_SUBJECT : 'https://' . preg_replace('/[^a-z0-9.\-:]/i', '', $_SERVER['HTTP_HOST'] ?? 'localhost'),
     ], $flags));
     openssl_sign("$h.$p", $sig, $v['pem'], OPENSSL_ALGO_SHA256);
     return "$h.$p." . b64u(derToRaw($sig));
