@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Staubsauger</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2f5d50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fffdf8; --ink: #1f2a26; --muted: #6b746f;
+    --accent: #2f5d50; --accent-ink: #fff; --line: #e3ddd0; --warn: #a8482d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141a18; --card: #1c2421; --ink: #e9ece8; --muted: #9aa49f;
+            --accent: #7fb8a4; --accent-ink: #0f1513; --line: #2c3632; --warn: #e08a6d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+         padding: max(20px, env(safe-area-inset-top)) 16px 40px; }
+  main { max-width: 440px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+          padding: 18px; margin-bottom: 14px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+  input, textarea { width: 100%; font: inherit; color: inherit; background: var(--bg);
+          border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+  textarea { resize: vertical; min-height: 70px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 12px 16px;
+           background: var(--accent); color: var(--accent-ink); cursor: pointer; width: 100%; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .chip { width: auto; padding: 8px 12px; font-weight: 500; background: var(--bg);
+          color: var(--ink); border: 1px solid var(--line); border-radius: 999px; }
+  .mt { margin-top: 12px; }
+  .link { word-break: break-all; font-family: ui-monospace, monospace; font-size: .85rem;
+          background: var(--bg); padding: 10px; border-radius: 10px; border: 1px dashed var(--line); }
+  .msg { padding: 10px 0; border-top: 1px solid var(--line); }
+  .msg:first-child { border-top: 0; }
+  .msg small { color: var(--muted); }
+  .status { min-height: 1.4em; margin-top: 10px; font-size: .95rem; }
+  .status.err { color: var(--warn); }
+  .big { font-size: 3rem; line-height: 1; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- Start: Gerät einrichten -->
+  <section id="v-start" class="hidden">
+    <div class="big">🧹</div>
+    <h1>Ich bin der Staubsauger</h1>
+    <p class="sub">Richte dieses Gerät als Empfänger ein. Wer den Link bekommt, kann dir Aufträge schicken – du bekommst eine Push-Benachrichtigung.</p>
+    <div class="card">
+      <label for="name">Name</label>
+      <input id="name" value="Staubsauger für die Wohnung" maxlength="60">
+      <button id="btn-register" class="mt">Ich bin der Staubsauger</button>
+      <div id="st-start" class="status"></div>
+    </div>
+    <p id="ios-hint" class="sub hidden">📱 iPhone/iPad: Füge diese Seite zuerst über „Teilen → Zum Home-Bildschirm“ hinzu und öffne sie von dort – sonst gibt es keine Push-Nachrichten.</p>
+  </section>
+
+  <!-- Gerät: Link teilen + Verlauf -->
+  <section id="v-device" class="hidden">
+    <div class="big">🧹</div>
+    <h1 id="dev-name"></h1>
+    <p class="sub">Dieses Gerät empfängt Aufträge.</p>
+    <div class="card">
+      <label>Link für den Staubsauger-Beauftragten</label>
+      <div id="share-link" class="link"></div>
+      <div class="row mt">
+        <button id="btn-share">Teilen</button>
+        <button id="btn-copy" class="ghost">Kopieren</button>
+      </div>
+      <div id="st-device" class="status"></div>
+    </div>
+    <div class="card">
+      <label>Bisherige Aufträge</label>
+      <div id="history"><small>Noch keine.</small></div>
+      <button id="btn-refresh" class="ghost mt">Aktualisieren</button>
+    </div>
+    <div class="row">
+      <button id="btn-test" class="ghost">Test-Push</button>
+      <button id="btn-resub" class="ghost">Push neu aktivieren</button>
+    </div>
+  </section>
+
+  <!-- Beauftragter -->
+  <section id="v-cmd" class="hidden">
+    <div class="big">📣</div>
+    <h1>Staubsauger-Beauftragter</h1>
+    <p class="sub">Du gibst Aufträge an: <strong id="cmd-name">…</strong></p>
+    <div class="card">
+      <label>Schnellauswahl</label>
+      <div class="chips" id="chips"></div>
+      <label for="cmd-text">Auftrag</label>
+      <textarea id="cmd-text" maxlength="200">Lieber Staubsauger, sauge das Wohnzimmer.</textarea>
+      <label for="cmd-from" class="mt">Dein Name (optional)</label>
+      <input id="cmd-from" maxlength="40">
+      <button id="btn-send" class="mt">Auftrag senden</button>
+      <div id="st-cmd" class="status"></div>
+    </div>
+  </section>
+
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const LS = 'staubsauger.device';
+const show = (id) => ['v-start', 'v-device', 'v-cmd'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+const status = (id, msg, err = false) => { $(id).textContent = msg; $(id).classList.toggle('err', err); };
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(action, body, query = '') {
+  const res = await fetch('api.php?action=' + action + query, body ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  } : { cache: 'no-store' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+function b64uToBytes(s) {
+  const pad = '='.repeat((4 - s.length % 4) % 4);
+  const bin = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+async function subscribe() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    throw new Error(isIOS && !isStandalone
+      ? 'Auf dem iPhone erst „Zum Home-Bildschirm“ hinzufügen und von dort öffnen.'
+      : 'Dieser Browser unterstützt kein Web Push.');
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Benachrichtigungen wurden nicht erlaubt.');
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  const { publicKey } = await api('config');
+  let sub = await reg.pushManager.getSubscription();
+  // Abo mit anderem Server-Schlüssel verwerfen
+  if (sub && sub.options.applicationServerKey) {
+    const cur = new Uint8Array(sub.options.applicationServerKey);
+    const want = b64uToBytes(publicKey);
+    if (cur.length !== want.length || cur.some((b, i) => b !== want[i])) { await sub.unsubscribe(); sub = null; }
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
+  return sub.toJSON();
+}
+
+// ---------- Staubsauger ----------
+function shareUrl(id) { return location.origin + location.pathname + '#c=' + id; }
+
+async function showDevice(dev) {
+  show('v-device');
+  $('dev-name').textContent = dev.name;
+  $('share-link').textContent = shareUrl(dev.id);
+  if (!navigator.share) $('btn-share').classList.add('hidden');
+  loadHistory(dev);
+  // Abo still auffrischen, falls es sich geändert hat
+  if (Notification.permission === 'granted') {
+    try { const sub = await subscribe(); await api('update', { id: dev.id, key: dev.key, subscription: sub }); } catch (e) {}
+  }
+}
+
+async function loadHistory(dev) {
+  try {
+    const { messages } = await api('history', { id: dev.id, key: dev.key });
+    $('history').innerHTML = messages.length ? messages.map(m =>
+      `<div class="msg">${esc(m.text)}<br><small>${m.from ? esc(m.from) + ' · ' : ''}${new Date(m.ts * 1000).toLocaleString('de-DE')}</small></div>`
+    ).join('') : '<small>Noch keine.</small>';
+  } catch (e) { $('history').innerHTML = '<small>' + esc(e.message) + '</small>'; }
+}
+
+$('btn-register').onclick = async () => {
+  $('btn-register').disabled = true;
+  status('st-start', 'Richte Push ein …');
+  try {
+    const sub = await subscribe();
+    const dev = await api('register', { name: $('name').value, subscription: sub });
+    localStorage.setItem(LS, JSON.stringify(dev));
+    showDevice(dev);
+  } catch (e) { status('st-start', e.message, true); }
+  $('btn-register').disabled = false;
+};
+
+const getDev = () => JSON.parse(localStorage.getItem(LS) || 'null');
+$('btn-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(shareUrl(getDev().id)); status('st-device', 'Link kopiert.'); }
+  catch { status('st-device', 'Kopieren nicht möglich – Link bitte markieren.', true); }
+};
+$('btn-share').onclick = () => navigator.share({ title: 'Staubsauger-Beauftragter', text: 'Du bist jetzt mein Staubsauger-Beauftragter:', url: shareUrl(getDev().id) }).catch(() => {});
+$('btn-refresh').onclick = () => loadHistory(getDev());
+$('btn-test').onclick = async () => {
+  try {
+    const r = await api('command', { id: getDev().id, text: 'Test: Staubsauger hört dich!', from: 'Ich selbst' });
+    status('st-device', r.ok ? 'Test-Push gesendet.' : (r.hint || 'Push fehlgeschlagen (' + r.pushStatus + ').'), !r.ok);
+  } catch (e) { status('st-device', e.message, true); }
+};
+$('btn-resub').onclick = async () => {
+  const dev = getDev();
+  try { const sub = await subscribe(); await api('update', { id: dev.id, key: dev.key, subscription: sub }); status('st-device', 'Push ist aktiv.'); }
+  catch (e) { status('st-device', e.message, true); }
+};
+
+// ---------- Beauftragter ----------
+const ROOMS = ['Wohnzimmer', 'Küche', 'Schlafzimmer', 'Bad', 'Flur', 'Ganze Wohnung'];
+async function showCommander(id) {
+  show('v-cmd');
+  $('cmd-from').value = localStorage.getItem('staubsauger.from') || '';
+  $('chips').innerHTML = ROOMS.map(r => `<button class="chip" data-room="${r}">${r}</button>`).join('');
+  $('chips').onclick = (e) => {
+    const r = e.target.dataset.room; if (!r) return;
+    $('cmd-text').value = r === 'Ganze Wohnung'
+      ? 'Lieber Staubsauger, sauge die ganze Wohnung.'
+      : `Lieber Staubsauger, sauge ${r === 'Küche' ? 'die' : r === 'Bad' ? 'das' : r === 'Flur' ? 'den' : 'das'} ${r}.`;
+  };
+  try { $('cmd-name').textContent = (await api('info', null, '&id=' + encodeURIComponent(id))).name; }
+  catch (e) { $('cmd-name').textContent = '?'; status('st-cmd', e.message, true); $('btn-send').disabled = true; }
+
+  $('btn-send').onclick = async () => {
+    $('btn-send').disabled = true;
+    localStorage.setItem('staubsauger.from', $('cmd-from').value);
+    try {
+      const r = await api('command', { id, text: $('cmd-text').value, from: $('cmd-from').value });
+      status('st-cmd', r.ok ? '✅ Auftrag gesendet!' : (r.hint || 'Gespeichert, aber Push fehlgeschlagen (' + r.pushStatus + ').'), !r.ok);
+    } catch (e) { status('st-cmd', e.message, true); }
+    $('btn-send').disabled = false;
+  };
+}
+
+// ---------- Start ----------
+const m = location.hash.match(/c=([a-f0-9]{32})/);
+if (m) showCommander(m[1]);
+else if (getDev()) showDevice(getDev());
+else { show('v-start'); if (isIOS && !isStandalone) $('ios-hint').classList.remove('hidden'); }
+</script>
+</body>
+</html>
